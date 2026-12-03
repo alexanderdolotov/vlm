@@ -1,0 +1,16 @@
+# CarDD and anything derived from it: licensed for non-commercial research, do not redistribute
+CarDD_release/
+*.zip
+data/
+outputs/
+
+# papers and other third-party files
+artifacts/
+*.pdf
+
+# environment
+.venv/
+.env
+__pycache__/
+.pytest_cache/
+.DS_Store

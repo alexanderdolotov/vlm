@@ -1,0 +1,15 @@
+# Ollama in a container, reachable only from this machine.
+#   docker compose up -d
+#   docker compose exec ollama ollama pull gemma4:e2b-it-qat
+# On macOS, containers cannot use the GPU, so this runs on the CPU there (see README).
+# On a Linux machine with an NVIDIA GPU, add docker-compose.gpu.yml.
+services:
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "127.0.0.1:11434:11434"
+    volumes:
+      - ollama:/root/.ollama
+
+volumes:
+  ollama:
