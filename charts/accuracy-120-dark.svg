@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="511" viewBox="0 0 880 511" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" role="img" aria-label="Accuracy by model">
+<rect x="0.5" y="0.5" width="879" height="510" rx="8" fill="#191919" stroke="#333333"/>
+<text x="24" y="34" font-size="18" fill="#efefef" font-weight="600">Accuracy by model</text>
+<text x="24" y="56" font-size="13" fill="#9c9c9c">Same crops for every model, best first. Thin lines are 95% intervals.</text>
+<rect x="24" y="70" width="11" height="11" rx="2" fill="#338ced"/>
+<text x="41" y="80" font-size="13" fill="#9c9c9c">Trained on CarDD</text>
+<rect x="172" y="70" width="11" height="11" rx="2" fill="#6e6e6e"/>
+<text x="189" y="80" font-size="13" fill="#9c9c9c">No CarDD training</text>
+<line x1="292" y1="96" x2="292" y2="437" stroke="#474747"/>
+<text x="292" y="454" font-size="12" fill="#9c9c9c" text-anchor="middle">0</text>
+<line x1="422.5" y1="96" x2="422.5" y2="437" stroke="#303030"/>
+<text x="422.5" y="454" font-size="12" fill="#9c9c9c" text-anchor="middle">0.25</text>
+<line x1="553.0" y1="96" x2="553.0" y2="437" stroke="#303030"/>
+<text x="553.0" y="454" font-size="12" fill="#9c9c9c" text-anchor="middle">0.5</text>
+<line x1="683.5" y1="96" x2="683.5" y2="437" stroke="#303030"/>
+<text x="683.5" y="454" font-size="12" fill="#9c9c9c" text-anchor="middle">0.75</text>
+<line x1="814" y1="96" x2="814" y2="437" stroke="#303030"/>
+<text x="814" y="454" font-size="12" fill="#9c9c9c" text-anchor="middle">1</text>
+<text x="280" y="116.0" font-size="13" fill="#efefef" text-anchor="end">Gemma 4 E2B, fine-tuned<tspan fill="#9c9c9c"> · local</tspan></text>
+<path class="bar" fill="#338ced" d="M292,102.5 H797.0 Q801.0,102.5 801.0,106.5 V116.5 Q801.0,120.5 797.0,120.5 H292 Z"/>
+<line x1="787.2" y1="111.5" x2="814.0" y2="111.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="787.2" y1="107.5" x2="787.2" y2="115.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="814.0" y1="107.5" x2="814.0" y2="115.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<text x="822.0" y="116.0" font-size="13" fill="#efefef" style="font-variant-numeric: tabular-nums">0.975</text>
+<text x="280" y="147.0" font-size="13" fill="#efefef" text-anchor="end">Gemini 3.8 Flash<tspan fill="#9c9c9c"> · cloud</tspan></text>
+<path class="bar" fill="#6e6e6e" d="M292,133.5 H766.5 Q770.5,133.5 770.5,137.5 V147.5 Q770.5,151.5 766.5,151.5 H292 Z"/>
+<line x1="742.6" y1="142.5" x2="793.3" y2="142.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="742.6" y1="138.5" x2="742.6" y2="146.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="793.3" y1="138.5" x2="793.3" y2="146.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<text x="801.3" y="147.0" font-size="13" fill="#efefef" style="font-variant-numeric: tabular-nums">0.917</text>
+<text x="280" y="178.0" font-size="13" fill="#efefef" text-anchor="end">CLIP + classifier, 2,694 crops<tspan fill="#9c9c9c"> · local</tspan></text>
+<path class="bar" fill="#338ced" d="M292,164.5 H749.1 Q753.1,164.5 753.1,168.5 V178.5 Q753.1,182.5 749.1,182.5 H292 Z"/>
+<line x1="718.7" y1="173.5" x2="780.0" y2="173.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="718.7" y1="169.5" x2="718.7" y2="177.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="780.0" y1="169.5" x2="780.0" y2="177.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<text x="788.0" y="178.0" font-size="13" fill="#efefef" style="font-variant-numeric: tabular-nums">0.883</text>
+<text x="280" y="209.0" font-size="13" fill="#efefef" text-anchor="end">CLIP + classifier, 6,211 crops<tspan fill="#9c9c9c"> · local</tspan></text>
+<path class="bar" fill="#338ced" d="M292,195.5 H744.8 Q748.8,195.5 748.8,199.5 V209.5 Q748.8,213.5 744.8,213.5 H292 Z"/>
+<line x1="714.0" y1="204.5" x2="778.3" y2="204.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="714.0" y1="200.5" x2="714.0" y2="208.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="778.3" y1="200.5" x2="778.3" y2="208.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<text x="786.3" y="209.0" font-size="13" fill="#efefef" style="font-variant-numeric: tabular-nums">0.875</text>
+<text x="280" y="240.0" font-size="13" fill="#efefef" text-anchor="end">GPT-4o<tspan fill="#9c9c9c"> · cloud</tspan></text>
+<path class="bar" fill="#6e6e6e" d="M292,226.5 H727.4 Q731.4,226.5 731.4,230.5 V240.5 Q731.4,244.5 727.4,244.5 H292 Z"/>
+<line x1="698.0" y1="235.5" x2="763.1" y2="235.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="698.0" y1="231.5" x2="698.0" y2="239.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="763.1" y1="231.5" x2="763.1" y2="239.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<text x="771.1" y="240.0" font-size="13" fill="#efefef" style="font-variant-numeric: tabular-nums">0.842</text>
+<text x="280" y="271.0" font-size="13" fill="#efefef" text-anchor="end">BLIP<tspan fill="#9c9c9c"> · local</tspan></text>
+<path class="bar" fill="#6e6e6e" d="M292,257.5 H688.2 Q692.2,257.5 692.2,261.5 V271.5 Q692.2,275.5 688.2,275.5 H292 Z"/>
+<line x1="653.0" y1="266.5" x2="731.4" y2="266.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="653.0" y1="262.5" x2="653.0" y2="270.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="731.4" y1="262.5" x2="731.4" y2="270.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<text x="739.4" y="271.0" font-size="13" fill="#efefef" style="font-variant-numeric: tabular-nums">0.767</text>
+<text x="280" y="302.0" font-size="13" fill="#efefef" text-anchor="end">CLIP, zero-shot<tspan fill="#9c9c9c"> · local</tspan></text>
+<path class="bar" fill="#6e6e6e" d="M292,288.5 H688.2 Q692.2,288.5 692.2,292.5 V302.5 Q692.2,306.5 688.2,306.5 H292 Z"/>
+<line x1="652.1" y1="297.5" x2="731.1" y2="297.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="652.1" y1="293.5" x2="652.1" y2="301.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="731.1" y1="293.5" x2="731.1" y2="301.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<text x="739.1" y="302.0" font-size="13" fill="#efefef" style="font-variant-numeric: tabular-nums">0.767</text>
+<text x="280" y="333.0" font-size="13" fill="#efefef" text-anchor="end">Gemma 4 E2B, untrained (server)<tspan fill="#9c9c9c"> · local</tspan></text>
+<path class="bar" fill="#6e6e6e" d="M292,319.5 H636.0 Q640.0,319.5 640.0,323.5 V333.5 Q640.0,337.5 636.0,337.5 H292 Z"/>
+<line x1="593.3" y1="328.5" x2="684.6" y2="328.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="593.3" y1="324.5" x2="593.3" y2="332.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="684.6" y1="324.5" x2="684.6" y2="332.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<text x="692.6" y="333.0" font-size="13" fill="#efefef" style="font-variant-numeric: tabular-nums">0.667</text>
+<text x="280" y="364.0" font-size="13" fill="#efefef" text-anchor="end">Gemma 4 E2B, untrained (Mac)<tspan fill="#9c9c9c"> · local</tspan></text>
+<path class="bar" fill="#6e6e6e" d="M292,350.5 H623.0 Q627.0,350.5 627.0,354.5 V364.5 Q627.0,368.5 623.0,368.5 H292 Z"/>
+<line x1="582.0" y1="359.5" x2="671.2" y2="359.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="582.0" y1="355.5" x2="582.0" y2="363.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="671.2" y1="355.5" x2="671.2" y2="363.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<text x="679.2" y="364.0" font-size="13" fill="#efefef" style="font-variant-numeric: tabular-nums">0.642</text>
+<text x="280" y="395.0" font-size="13" fill="#efefef" text-anchor="end">LLaVA 7B<tspan fill="#9c9c9c"> · local</tspan></text>
+<path class="bar" fill="#6e6e6e" d="M292,381.5 H614.2 Q618.2,381.5 618.2,385.5 V395.5 Q618.2,399.5 614.2,399.5 H292 Z"/>
+<line x1="573.1" y1="390.5" x2="661.8" y2="390.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="573.1" y1="386.5" x2="573.1" y2="394.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="661.8" y1="386.5" x2="661.8" y2="394.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<text x="669.8" y="395.0" font-size="13" fill="#efefef" style="font-variant-numeric: tabular-nums">0.625</text>
+<text x="280" y="426.0" font-size="13" fill="#efefef" text-anchor="end">Florence-2<tspan fill="#9c9c9c"> · local</tspan></text>
+<path class="bar" fill="#6e6e6e" d="M292,412.5 H518.5 Q522.5,412.5 522.5,416.5 V426.5 Q522.5,430.5 518.5,430.5 H292 Z"/>
+<line x1="479.1" y1="421.5" x2="568.6" y2="421.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="479.1" y1="417.5" x2="479.1" y2="425.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<line x1="568.6" y1="417.5" x2="568.6" y2="425.5" stroke="#efefef" stroke-width="1.25" stroke-opacity="0.75"/>
+<text x="576.6" y="426.0" font-size="13" fill="#efefef" style="font-variant-numeric: tabular-nums">0.442</text>
+<text x="24" y="479" font-size="12" fill="#9c9c9c">120 validation crops, 20 of each damage type. Always guessing one type would score 0.167.</text>
+<text x="24" y="498" font-size="12" fill="#9c9c9c">This small sample flatters the fine-tuned Gemma: on all 1,744 validation crops, with each type counted equally, it scores 0.934.</text>
+</svg>

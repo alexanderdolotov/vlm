@@ -5,7 +5,19 @@ cases, even compared with large general-purpose LLMs.**
 
 The use case here is naming the damage in a close-up of a car: **dent, scratch, crack, glass shatter,
 lamp broken, tire flat** ([CarDD](https://cardd-ustc.github.io/) data, with its published train,
-validation and test splits). On the same 120 validation crops:
+validation and test splits). Every model below saw the same 120 validation crops.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/accuracy-120-dark.svg">
+  <img alt="Accuracy by model on the same 120 validation crops: Gemma 4 E2B, fine-tuned 0.975; Gemini 3.8 Flash 0.917; CLIP + classifier, 2,694 crops 0.883; CLIP + classifier, 6,211 crops 0.875; GPT-4o 0.842; CLIP, zero-shot 0.767; BLIP 0.767; Gemma 4 E2B, untrained (server) 0.667; Gemma 4 E2B, untrained (Mac) 0.642; LLaVA 7B 0.625; Florence-2 0.442." src="charts/accuracy-120-light.svg" width="880">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="charts/f1-120-dark.svg">
+  <img alt="Macro F1 by model on the same 120 validation crops: Gemma 4 E2B, fine-tuned 0.975; Gemini 3.8 Flash 0.915; CLIP + classifier, 2,694 crops 0.885; CLIP + classifier, 6,211 crops 0.877; GPT-4o 0.840; BLIP 0.765; CLIP, zero-shot 0.765; Gemma 4 E2B, untrained (server) 0.658; Gemma 4 E2B, untrained (Mac) 0.640; LLaVA 7B 0.584; Florence-2 0.378." src="charts/f1-120-light.svg" width="880">
+</picture>
+
+Confusion matrices and per-type scores are in [RESULTS.md](RESULTS.md). The main comparison:
 
 | Model | Trained on CarDD | Runs | Accuracy |
 |---|---|---|---:|
@@ -332,6 +344,9 @@ The first pattern matches the Ollama and OpenRouter runs with the default prompt
 takes in the Mac runs and the CLIP probe on the 120 crops. `RESULTS.md` holds scores only, so it can be
 committed. Full-split runs are scored on their own:
 `.venv/bin/python score.py outputs/full-val__*.jsonl`.
+
+`.venv/bin/python make_charts.py` redraws the two charts at the top from the same files (it also needs
+`outputs/full-val__gemma4-e2b-mlx-lora.jsonl` for their footnote). Like `RESULTS.md`, they hold scores only.
 
 Reports accuracy and macro F1 with 95% intervals (resampling whole photos), per-class results, a
 confusion matrix and the always-guess-the-majority baseline.
