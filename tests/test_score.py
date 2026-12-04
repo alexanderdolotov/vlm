@@ -1,4 +1,4 @@
-from score import accuracy, bootstrap_interval, comparison, macro_f1, per_class, report
+from score import accuracy, bootstrap_interval, comparison, macro_f1, markdown, per_class, report
 
 
 def records(pairs):
@@ -34,3 +34,11 @@ def test_comparison_ranks_files_and_flags_different_crops():
     table = comparison({"bad": bad, "good": good}).splitlines()
     assert table[1].startswith("good") and table[2].startswith("bad") and len(table) == 3
     assert "WARNING" in comparison({"good": good, "other": [{**good[0], "file": "b"}]})
+
+
+def test_markdown_has_scores_but_no_per_crop_data():
+    run = [{"image_id": 1, "file": "val/123.jpg", "label": "dent", "pred": "dent"}]
+    text = markdown({"a": run, "b": run})
+    assert "| `a` | 1 | 1.000" in text and "Warning" not in text
+    assert "val/123.jpg" not in text
+    assert "Warning" in markdown({"a": run, "b": [{**run[0], "file": "val/4.jpg"}]})

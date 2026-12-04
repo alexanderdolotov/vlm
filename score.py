@@ -71,6 +71,10 @@ def report(records):
     return "\n".join(lines)
 
 
+def same_crops(results):
+    return len({frozenset(r.get("file") for r in records) for records in results.values()}) == 1
+
+
 def comparison(results):
     """One line per prediction file; results is {name: records}."""
     width = max(len(name) for name in results)
@@ -79,14 +83,47 @@ def comparison(results):
         seconds = sorted(r.get("seconds", 0) for r in records)
         lines.append(f"{name:{width}s} {len(records):5d} {accuracy(records):8.3f} {macro_f1(records):8.3f} "
                      f"{sum(r['pred'] == 'invalid' for r in records):10d} {seconds[len(seconds) // 2]:8.2f}")
-    if len({frozenset(r.get("file") for r in records) for records in results.values()}) > 1:
+    if not same_crops(results):
         lines.append("WARNING: these files do not cover the same crops, so the rows are not comparable.")
     return "\n".join(lines)
+
+
+def markdown(results):
+    """Scores only, no per-crop data, so the file can be kept in the repository."""
+    def table(header, rows):
+        return ["| " + " | ".join(header) + " |", "|---" * len(header) + "|"] + [
+            "| " + " | ".join(str(cell) for cell in row) + " |" for row in rows]
+
+    def with_interval(records, metric):
+        low, high = bootstrap_interval(records, metric)
+        return f"{metric(records):.3f} ({low:.3f} to {high:.3f})"
+
+    ranked = sorted(results.items(), key=lambda item: -macro_f1(item[1]))
+    lines = ["# Model comparison", "", "Written by `score.py --save`, best macro F1 first, with 95% intervals.", ""]
+    if not same_crops(results):
+        lines += ["**Warning: these runs do not cover the same crops, so the rows are not comparable.**", ""]
+    rows = []
+    for name, records in ranked:
+        seconds = sorted(r.get("seconds", 0) for r in records)
+        rows.append([f"`{name}`", len(records), with_interval(records, accuracy), with_interval(records, macro_f1),
+                     sum(r["pred"] == "invalid" for r in records), f"{seconds[len(seconds) // 2]:.2f}"])
+    lines += table(["Run", "Crops", "Accuracy", "Macro F1", "Unreadable", "Median s"], rows)
+    lines += ["", "## F1 by type", ""]
+    lines += table(["Run", *LABELS], [
+        [f"`{name}`", *(f"{f1:.3f}" for _, _, f1, _ in per_class(records).values())] for name, records in ranked])
+    lines += ["", "## Confusion matrices", "", "Rows are the true type, columns the prediction."]
+    columns = LABELS + ["invalid"]
+    for name, records in ranked:
+        counts = Counter((r["label"], r["pred"]) for r in records)
+        lines += ["", f"### `{name}`", ""]
+        lines += table(["", *columns], [[label, *(counts[label, c] for c in columns)] for label in LABELS])
+    return "\n".join(lines) + "\n"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("files", nargs="+", help="prediction files written by classify.py")
+    parser.add_argument("--save", metavar="FILE", help="also write the scores to a markdown file")
     args = parser.parse_args()
     results = {}
     for path in args.files:
@@ -96,6 +133,9 @@ def main():
             results[Path(path).stem] = records
     if len(results) > 1:
         print(f"\n=== side by side\n{comparison(results)}")
+    if args.save and results:
+        Path(args.save).write_text(markdown(results))
+        print(f"\nsaved to {args.save}")
 
 
 if __name__ == "__main__":
