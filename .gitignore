@@ -16,3 +16,9 @@ __pycache__/
 .DS_Store
 .venv-mlx/
 .hf-cache/
+.venv-ray/
+
+# MLflow's local database and files hold per-crop labels and adapters
+mlruns/
+mlartifacts/
+mlflow*.db

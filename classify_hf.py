@@ -87,7 +87,8 @@ def main():
             scores = score(image.convert("RGB"))
         return best_label(scores), json.dumps({l: round(s, 4) for l, s in zip(LABELS, scores)})
 
-    run(load_rows(args), args.out or f"outputs/hf__{slugify(model_id)}__{args.split}.jsonl", predict)
+    run(load_rows(args), args.out or f"outputs/hf__{slugify(model_id)}__{args.split}.jsonl", predict,
+        info={"model": model_id, "family": args.model, "split": args.split})
 
 
 if __name__ == "__main__":

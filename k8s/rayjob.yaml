@@ -1,0 +1,70 @@
+# One training job as a KubeRay RayJob: a Ray cluster is started for it and removed afterwards.
+# Needs the KubeRay operator and NVIDIA GPU nodes. Replace <registry>, then:
+#   kubectl create -f k8s/rayjob.yaml
+# To continue an interrupted job, create it again with the same RUN_NAME.
+apiVersion: ray.io/v1
+kind: RayJob
+metadata:
+  name: cardd-finetune
+spec:
+  entrypoint: bash /app/pipeline.sh
+  backoffLimit: 1
+  shutdownAfterJobFinishes: true
+  ttlSecondsAfterFinished: 3600
+  rayClusterSpec:
+    rayVersion: "2.60.1"
+    headGroupSpec:
+      rayStartParams:
+        num-cpus: "0"  # nothing trains on the head
+      template:
+        spec:
+          securityContext: {fsGroup: 100}
+          containers:
+            - name: ray-head
+              image: <registry>/cardd-ray:0.1
+              env:
+                - {name: RUN_NAME, value: cardd-gemma4-e2b}
+                - {name: NUM_WORKERS, value: "2"}  # no more than the worker replicas below
+                - {name: MODEL_ID, value: google/gemma-4-E2B-it}
+                - {name: TRAIN_ARGS, value: ""}
+                - {name: PREDICT_ARGS, value: ""}
+                - {name: MLFLOW_TRACKING_URI, value: "http://mlflow:5000"}
+                - {name: HF_HOME, value: /mnt/shared/hf}
+                - name: HF_TOKEN  # only for models that require one
+                  valueFrom:
+                    secretKeyRef: {name: hf-token, key: token, optional: true}
+              resources:
+                requests: {cpu: "2", memory: 8Gi}
+                limits: {memory: 8Gi}
+              volumeMounts:
+                - {name: shared, mountPath: /mnt/shared}
+          volumes:
+            - name: shared
+              persistentVolumeClaim: {claimName: cardd-shared}
+    workerGroupSpecs:
+      - groupName: gpu
+        replicas: 2
+        minReplicas: 2
+        maxReplicas: 2
+        rayStartParams: {}
+        template:
+          spec:
+            securityContext: {fsGroup: 100}
+            # add the nodeSelector or tolerations your GPU nodes need
+            containers:
+              - name: ray-worker
+                image: <registry>/cardd-ray:0.1
+                env:
+                  - {name: MLFLOW_TRACKING_URI, value: "http://mlflow:5000"}
+                  - {name: HF_HOME, value: /mnt/shared/hf}
+                  - name: HF_TOKEN
+                    valueFrom:
+                      secretKeyRef: {name: hf-token, key: token, optional: true}
+                resources:
+                  requests: {cpu: "4", memory: 32Gi, nvidia.com/gpu: "1"}
+                  limits: {memory: 32Gi, nvidia.com/gpu: "1"}
+                volumeMounts:
+                  - {name: shared, mountPath: /mnt/shared}
+            volumes:
+              - name: shared
+                persistentVolumeClaim: {claimName: cardd-shared}

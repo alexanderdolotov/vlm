@@ -15,6 +15,8 @@ from pathlib import Path
 from PIL import Image
 
 import backends
+import score
+import tracking
 from prepare_crops import LABELS, SPLITS
 
 _QUESTION = (
@@ -94,25 +96,49 @@ def slugify(name):
     return re.sub(r"[^A-Za-z0-9.-]+", "-", name)
 
 
-def run(rows, out, predict):
-    """Append a JSON line for every row not already in `out`; predict(row) -> (label, raw reply)."""
+def read_records(path):
+    return [json.loads(line) for line in Path(path).read_text().splitlines()]
+
+
+def write(rows, out, answers, info=None):
+    """Append a JSON line to `out` for every row it lacks; answers(todo) yields (row, label, reply, seconds).
+
+    With MLflow on, this is a run holding the settings in `info`, the scores of all of `out`, and `out`.
+    """
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    done = {json.loads(line)["file"] for line in out.read_text().splitlines()} if out.exists() else set()
+    done = {record["file"] for record in read_records(out)} if out.exists() else set()
     todo = [r for r in rows if r["file"] not in done]
     print(f"{len(rows)} crops, {len(rows) - len(todo)} already done -> {out}", flush=True)
 
-    with open(out, "a") as f:
-        for number, row in enumerate(todo, 1):
-            start = time.time()
-            pred, reply = predict(row)
-            record = {
-                "file": row["file"], "image_id": row["image_id"], "label": row["label"],
-                "pred": pred, "reply": reply, "seconds": round(time.time() - start, 2)}
-            f.write(json.dumps(record) + "\n")
-            f.flush()
-            if number % 10 == 0 or number == len(todo):
-                print(f"  {number}/{len(todo)} ({record['seconds']}s for the last one)", flush=True)
+    params = {**(info or {}), "out": out.name, "crops": len(rows), "already_done": len(rows) - len(todo)}
+    with tracking.run(out.stem, params, tags={"kind": "predict"}) as run_id:
+        with open(out, "a") as f:
+            for number, (row, pred, reply, seconds) in enumerate(answers(todo), 1):
+                record = {
+                    "file": row["file"], "image_id": row["image_id"], "label": row["label"],
+                    "pred": pred, "reply": reply, "seconds": round(seconds, 2)}
+                f.write(json.dumps(record) + "\n")
+                f.flush()
+                if number % 10 == 0 or number == len(todo):
+                    print(f"  {number}/{len(todo)} ({record['seconds']}s for the last one)", flush=True)
+        if run_id and (records := read_records(out)):
+            tracking.log_metrics(score.metrics(records))
+            tracking.log_artifact(out)
+
+
+def run(rows, out, predict, info=None):
+    """write() for a model that takes one crop at a time; predict(row) -> (label, raw reply)."""
+    def answers(todo):
+        for row in todo:
+            with tracking.span("predict_crop", {"file": row["file"]}) as done:
+                start = time.time()
+                pred, reply = predict(row)
+                seconds = time.time() - start
+                done(label=pred, reply=reply)
+            yield row, pred, reply, seconds
+
+    write(rows, out, answers, info)
 
 
 def main():
@@ -138,7 +164,10 @@ def main():
         reply = backends.ask(args.backend, args.model, PROMPTS[args.prompt], image)
         return parse_label(reply), reply
 
-    run(load_rows(args), out, predict)
+    run(load_rows(args), out, predict, info={
+        "backend": args.backend, "model": args.model, "split": args.split,
+        "prompt": args.prompt, "upscale": args.upscale})
+
 
 if __name__ == "__main__":
     main()

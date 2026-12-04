@@ -15,11 +15,17 @@ from pathlib import Path
 
 from PIL import Image
 
+import tracking
 from classify import PROMPTS, add_sample_args, load_rows, parse_label, run
 
 MODEL = "unsloth/gemma-4-E2B-it-unsloth-bnb-4bit"
 ADAPTER = "outputs/gemma4-e2b-4bit-lora"
 TABLE = "model.language_model.embed_tokens_per_layer"
+# Attention and MLP layers of the language and image parts, for the MLX and Ray versions (a name also
+# matches a layer's parent). Not "all-linear": that wraps the image input layer, which mlx-vlm reads
+# directly.
+TARGET_MODULES = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj",
+                  "per_layer_input_gate", "per_layer_projection", "per_layer_model_projection"]
 # every module on the GPU except that table
 DEVICE_MAP = {f"model.language_model.{name}": 0 for name in (
     "embed_tokens", "layers", "norm", "rotary_emb", "per_layer_model_projection", "per_layer_projection_norm")}
@@ -95,22 +101,26 @@ def train(args):
     data = [example(load_image(Path(args.crops_dir) / r["file"]), r["label"]) for r in rows]
     print(f"training on {len(data)} crops", flush=True)
     model = add_lora(model)
-    trainer = SFTTrainer(
-        model=model, train_dataset=data, processing_class=processor.tokenizer,
-        data_collator=UnslothVisionDataCollator(model, processor),
-        args=SFTConfig(
-            output_dir=args.adapter, num_train_epochs=args.epochs, learning_rate=args.lr,
-            per_device_train_batch_size=1, gradient_accumulation_steps=4, optim="adamw_8bit",
-            lr_scheduler_type="cosine", warmup_ratio=0.03, max_grad_norm=0.3, weight_decay=0.001,
-            logging_steps=10, save_strategy="no", seed=3407, report_to="none", max_length=2048,
-            remove_unused_columns=False, dataset_text_field="", dataset_kwargs={"skip_prepare_dataset": True}))
-    result = trainer.train()
-    model.save_pretrained(args.adapter)
-    summary = {"model": MODEL, "crops": len(data), "per_class": args.per_class, "epochs": args.epochs,
-               "learning_rate": args.lr, "seed": args.seed,
-               "minutes": round(result.metrics["train_runtime"] / 60, 1),
-               "peak_gpu_gb": round(torch.cuda.max_memory_reserved() / 1e9, 2)}
-    Path(args.adapter, "training.json").write_text(json.dumps(summary, indent=2) + "\n")
+    settings = {"model": MODEL, "crops": len(data), "per_class": args.per_class, "epochs": args.epochs,
+                "learning_rate": args.lr, "seed": args.seed}
+    with tracking.run(Path(args.adapter).name, settings, tags={"kind": "train", "backend": "unsloth-cuda"}):
+        trainer = SFTTrainer(
+            model=model, train_dataset=data, processing_class=processor.tokenizer,
+            data_collator=UnslothVisionDataCollator(model, processor), callbacks=[tracking.trainer_callback()],
+            args=SFTConfig(
+                output_dir=args.adapter, num_train_epochs=args.epochs, learning_rate=args.lr,
+                per_device_train_batch_size=1, gradient_accumulation_steps=4, optim="adamw_8bit",
+                lr_scheduler_type="cosine", warmup_ratio=0.03, max_grad_norm=0.3, weight_decay=0.001,
+                logging_steps=10, save_strategy="no", seed=3407, report_to="none", max_length=2048,
+                remove_unused_columns=False, dataset_text_field="", dataset_kwargs={"skip_prepare_dataset": True}))
+        with tracking.span("train", {"crops": len(data)}):
+            result = trainer.train()
+        model.save_pretrained(args.adapter)
+        summary = {**settings, "minutes": round(result.metrics["train_runtime"] / 60, 1),
+                   "peak_gpu_gb": round(torch.cuda.max_memory_reserved() / 1e9, 2)}
+        Path(args.adapter, "training.json").write_text(json.dumps(summary, indent=2) + "\n")
+        tracking.log_metrics({k: summary[k] for k in ("minutes", "peak_gpu_gb")})
+        tracking.log_adapter(args.adapter)
     print(json.dumps(summary, indent=2))
 
 
@@ -149,7 +159,7 @@ def predict(args):
         reply = processor.decode(output[0, inputs["input_ids"].shape[1]:], skip_special_tokens=True)
         return parse_label(reply), reply
 
-    run(load_rows(args), out, answer)
+    run(load_rows(args), out, answer, info={"model": MODEL, "adapter": args.adapter or "none", "split": args.split})
 
 
 def build_parser():

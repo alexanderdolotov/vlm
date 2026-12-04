@@ -1,0 +1,3 @@
+# The client only; to also run a server, install mlflow (requirements-ray.txt has it).
+# Any of the scripts records to MLflow when MLFLOW_TRACKING_URI is set (see SCALING.md).
+mlflow-skinny==3.18.0

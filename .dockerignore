@@ -1,0 +1,6 @@
+# Nothing goes into the image unless listed here: an image is pushed to a registry, so it must never
+# hold the dataset, anything cut from it, adapters, or .env.
+**
+!*.py
+!requirements-ray.txt
+!k8s/pipeline.sh

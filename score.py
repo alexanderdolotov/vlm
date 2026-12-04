@@ -9,6 +9,7 @@ import random
 from collections import Counter
 from pathlib import Path
 
+import tracking
 from prepare_crops import LABELS
 
 
@@ -46,6 +47,28 @@ def bootstrap_interval(records, metric, resamples=1000, seed=0):
         metric([r for group in rng.choices(groups, k=len(groups)) for r in group])
         for _ in range(resamples))
     return values[int(0.025 * (resamples - 1))], values[int(0.975 * (resamples - 1))]
+
+
+def metrics(records):
+    """The scores as {name: number}, for experiment tracking."""
+    values = {"scored": len(records), "accuracy": accuracy(records), "macro_f1": macro_f1(records),
+              "unreadable": sum(r["pred"] == "invalid" for r in records)}
+    for label, (precision, recall, f1, support) in per_class(records).items():
+        if support:
+            values.update({f"precision/{label}": precision, f"recall/{label}": recall, f"f1/{label}": f1})
+    return values
+
+
+def log_scores(path, records):
+    """One MLflow run for a prediction file, with intervals; does nothing unless tracking is on."""
+    with tracking.run(Path(path).stem, {"file": Path(path).name}, tags={"kind": "score"}) as run_id:
+        if not run_id:
+            return
+        values = metrics(records)
+        for name, metric in (("accuracy", accuracy), ("macro_f1", macro_f1)):
+            values[f"{name}_low"], values[f"{name}_high"] = bootstrap_interval(records, metric)
+        tracking.log_metrics(values)
+        tracking.log_artifact(path)
 
 
 def report(records):
@@ -136,6 +159,7 @@ def main():
         print(f"\n=== {path}\n{report(records) if records else 'no predictions'}")
         if records:
             results[Path(path).stem] = records
+            log_scores(path, records)
     if len(results) > 1:
         print(f"\n=== side by side\n{comparison(results)}")
     if args.save and results:

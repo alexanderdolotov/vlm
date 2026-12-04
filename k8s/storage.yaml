@@ -1,0 +1,11 @@
+# Crops, model downloads, checkpoints, adapters and predictions, seen by every node.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cardd-shared
+spec:
+  accessModes: [ReadWriteMany]
+  # storageClassName: <one that supports ReadWriteMany, such as NFS; the default class often does not>
+  resources:
+    requests:
+      storage: 200Gi

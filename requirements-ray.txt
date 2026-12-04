@@ -1,0 +1,11 @@
+# For finetune_ray.py: a venv on one machine (Python 3.13 was used), and the cluster image.
+# Pinned so that the job, the head and the workers run the same code.
+ray[train,default]==2.60.1
+mlflow==3.18.0
+torch==2.15.0
+torchvision==0.29.2
+transformers==5.26.0
+peft==0.22.0
+accelerate==1.16.0
+pillow>=11
+bitsandbytes==0.50.2; sys_platform == "linux"

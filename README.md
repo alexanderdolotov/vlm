@@ -183,7 +183,7 @@ Ollama is installed directly on the server (Gemma 4 needs version 0.30.5 or newe
 Mac:
 
 ```bash
-scp -r .gitignore .env.example README.md requirements.txt requirements-gpu.txt pytest.ini backends.py classify.py classify_hf.py clip_probe.py finetune_gemma.py finetune_gemma_mlx.py prepare_crops.py score.py thermal_guard.py tests <user>@<server>:/data/vlm/
+scp -r .gitignore .dockerignore .env.example README.md SCALING.md requirements*.txt pytest.ini *.py tests k8s <user>@<server>:/data/vlm/
 ```
 
 Then, on the server:
@@ -306,6 +306,13 @@ python clip_probe.py --per-class 20                       # same training crops 
 python clip_probe.py --per-class 20 --train-per-class 0   # all 6,211 training crops, 120 crops
 python clip_probe.py --out outputs/full-val__clip-linear-probe.jsonl      # all of val
 ```
+
+## Tracking and scaling out
+
+Set `MLFLOW_TRACKING_URI` and any of the scripts above records its run to MLflow, with traces. For
+fine-tuning across several GPUs or machines there is `finetune_ray.py` (Ray), and `k8s/` runs it on a
+Kubernetes cluster. These have been tried on a Mac with a tiny test model only, **not yet on GPUs or a
+cluster**. See [SCALING.md](SCALING.md).
 
 ## Score
 

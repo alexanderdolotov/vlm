@@ -1,0 +1,21 @@
+# A temporary pod to copy the crops onto the shared volume:
+#   kubectl apply -f k8s/loader.yaml && kubectl wait --for=condition=Ready pod/cardd-loader
+#   kubectl exec cardd-loader -- mkdir -p /mnt/shared/data
+#   kubectl cp data/crops cardd-loader:/mnt/shared/data/crops
+#   kubectl delete pod cardd-loader
+apiVersion: v1
+kind: Pod
+metadata:
+  name: cardd-loader
+spec:
+  restartPolicy: Never
+  securityContext: {runAsUser: 1000, runAsGroup: 100, fsGroup: 100}  # the user the Ray image runs as
+  containers:
+    - name: loader
+      image: busybox:1.37
+      command: [sleep, "86400"]
+      volumeMounts:
+        - {name: shared, mountPath: /mnt/shared}
+  volumes:
+    - name: shared
+      persistentVolumeClaim: {claimName: cardd-shared}

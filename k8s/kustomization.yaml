@@ -1,0 +1,4 @@
+# What stays up between jobs: kubectl apply -k k8s
+resources:
+  - storage.yaml
+  - mlflow.yaml

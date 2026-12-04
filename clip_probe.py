@@ -134,7 +134,8 @@ def main():
     size = args.train_per_class or "all"
     out = Path(args.out or f"outputs/hf__clip-linear-probe-{size}__{args.split}.jsonl")
     out.unlink(missing_ok=True)  # the classifier was just fitted again: nothing to resume
-    run(rows, out, predict)
+    run(rows, out, predict, info={
+        "model": args.model_id, "split": args.split, "train_crops": len(train_rows), "weight_decay": weight_decay})
 
 
 if __name__ == "__main__":
