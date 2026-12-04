@@ -4,10 +4,51 @@ Compare approaches to naming the damage in a close-up of a car: **dent, scratch,
 lamp broken, tire flat**. The data is [CarDD](https://cardd-ustc.github.io/), with its published train,
 validation and test splits.
 
-**Status:** data preparation and scoring work and are tested. No model has been run through the pipeline
-yet, so the model commands below are untried.
+**Status:** data preparation and scoring work and are tested. One model has been run on CarDD, zero-shot,
+on an RTX 5060 Ti 8 GB (below). Scripts for the comparison models are ready but have no CarDD results yet.
+The fine-tune has not started.
+
+## First results
+
+`gemma4:e2b-it-qat`, zero-shot, on an **NVIDIA RTX 5060 Ti (8 GB)** with Ollama 0.40.19, 3 December 2026.
+Default prompt, `--upscale 896`, 120 validation crops: 20 of each type, from 117 photos.
+
+| | Gemma 4 E2B | Always "dent" |
+|---|---:|---:|
+| Accuracy | **0.667** (95% interval 0.577 to 0.752) | 0.167 |
+| Macro F1 | **0.658** (95% interval 0.571 to 0.734) | 0.048 |
+
+Median 0.16 seconds a crop. The loaded model took 1.9 GB and ran 100% on the GPU.
+
+| Type | Precision | Recall | F1 | Crops |
+|---|---:|---:|---:|---:|
+| dent | 0.483 | 0.700 | 0.571 | 20 |
+| scratch | 0.714 | 0.750 | 0.732 | 20 |
+| crack | 0.455 | 0.500 | 0.476 | 20 |
+| glass shatter | 0.741 | 1.000 | 0.851 | 20 |
+| lamp broken | 1.000 | 0.300 | 0.462 | 20 |
+| tire flat | 1.000 | 0.750 | 0.857 | 20 |
+
+Confusion matrix (rows are the true type, columns the prediction; no reply was unreadable):
+
+| | dent | scratch | crack | glass shatter | lamp broken | tire flat |
+|---|---:|---:|---:|---:|---:|---:|
+| **dent** | **14** | 5 | 1 | 0 | 0 | 0 |
+| **scratch** | 1 | **15** | 4 | 0 | 0 | 0 |
+| **crack** | 9 | 1 | **10** | 0 | 0 | 0 |
+| **glass shatter** | 0 | 0 | 0 | **20** | 0 | 0 |
+| **lamp broken** | 1 | 0 | 6 | 7 | **6** | 0 |
+| **tire flat** | 4 | 0 | 1 | 0 | 0 | **15** |
+
+- The weakest types are lamp broken (14 of 20 missed, mostly called glass shatter or crack) and crack
+  (9 of 20 called dent).
+- All 20 broken windows were found, but see the possible shortcut under [About the data](#about-the-data).
+- This is a small, balanced sample. Compare other models on the same crops (same `--per-class` and
+  `--seed`), and do not compare these numbers with full-split scores.
 
 ## Setup
+
+Code is written and tested on a Mac; models run on a Linux server with the GPU. On either:
 
 ```bash
 python3 -m venv .venv
@@ -18,9 +59,10 @@ python3 -m venv .venv
 ## Data
 
 CarDD is not included here. Request it from the authors through the
-[project page](https://cardd-ustc.github.io/) and unpack it into `CarDD_release/`. It is licensed for
-non-commercial research and education, and the photos belong to Flickr and Shutterstock: do not commit
-or redistribute it, or anything cut from it. `.gitignore` covers the usual places.
+[project page](https://cardd-ustc.github.io/) and unpack it into `CarDD_release/`. Its [licence](https://cardd-ustc.github.io/docs/CarDD_license.pdf) is for research (commercial use needs
+the authors' authorisation), and it forbids passing any part of the dataset to third parties without that
+authorisation. The photos belong to Flickr and Shutterstock: do not commit or redistribute them, or
+anything cut from them. `.gitignore` covers the usual places.
 
 ```bash
 .venv/bin/python prepare_crops.py     # one crop per annotated damage -> data/crops/
@@ -28,45 +70,76 @@ or redistribute it, or anything cut from it. `.gitignore` covers the usual place
 
 ## Models
 
-Everything that runs a model runs through Docker.
+### Ollama on the GPU server
 
-### Apple Silicon Mac: Docker Model Runner
-
-Ordinary containers on macOS cannot use the GPU. Docker Model Runner can.
-
-```bash
-docker desktop enable model-runner --tcp 12434
-docker model pull ai/gemma4:e4b
-.venv/bin/python classify.py --backend dmr --model ai/gemma4:e4b --per-class 20
-```
-
-### Linux with an NVIDIA GPU: Ollama
+Ollama is installed directly on the server (Gemma 4 needs version 0.30.5 or newer). Copy the code from the
+Mac:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
-docker compose exec ollama ollama pull gemma4:e2b-it-qat
-.venv/bin/python classify.py --backend ollama --model gemma4:e2b-it-qat --per-class 20
+scp -r .gitignore .env.example README.md requirements.txt requirements-gpu.txt pytest.ini backends.py classify.py classify_hf.py prepare_crops.py score.py tests <user>@<server>:/data/vlm/
 ```
 
-Without the GPU file (`docker compose up -d`) the same service runs on the CPU, which is enough for a
-smoke test. To use an Ollama server on another machine, set `OLLAMA_URL` in `.env`.
+Then, on the server:
 
-### OpenRouter
+```bash
+cd /data/vlm && . .venv/bin/activate
+ollama pull gemma4:e2b-it-qat
+python classify.py --backend ollama --model gemma4:e2b-it-qat --per-class 20 --upscale 896
+ollama ps                             # PROCESSOR should say 100% GPU
+python score.py outputs/ollama__gemma4-e2b-it-qat__val__plain__up896.jsonl
+```
 
-Set `OPENROUTER_API_KEY` in `.env`. This uploads CarDD photos to a third party, so check the dataset
-licence first; the script refuses to run without `--confirm-upload`.
+An interrupted run resumes where it stopped. `ollama stop <model>` frees the GPU memory, which matters
+before training. To use an Ollama server on another machine, set `OLLAMA_URL` in `.env`.
 
-### Models to try first
+From early trials, worth keeping:
 
-| Docker Model Runner | Ollama | Download |
-|---|---|---|
-| `ai/gemma4:e2b` | `gemma4:e2b-it-qat` | about 4 GB |
-| `ai/qwen3.5:4b` | `qwen3.5:4b` | about 3.5 GB |
-| `ai/gemma4:e4b` | `gemma4:e4b-it-qat` | about 6 GB |
-| `ai/qwen3.5:9b` | `qwen3.5:9b` | about 6.6 GB |
-| `ai/gemma4:12b` | `gemma4:12b-it-qat` | about 7.5 GB |
+- Send the image before the text (the OpenRouter request does).
+- Enlarge small crops with `--upscale 896`; some get so few image tokens that the model does not see them.
+- `--prompt priority` adds the annotators' rule for mixed damage. It scored lower than the default.
 
-On an 8 GB GPU, expect the larger ones to be tight or to spill onto the CPU.
+### CLIP, BLIP and Florence-2
+
+These run through `transformers` on the GPU server, so nothing leaves it.
+
+```bash
+pip install -r requirements-gpu.txt
+for m in clip blip florence; do python classify_hf.py --model $m --per-class 20; done
+```
+
+None of them follows an instruction prompt, so each scores six fixed descriptions against the crop (see
+`classify_hf.py`). Their results depend on that wording.
+
+### LLaVA
+
+```bash
+ollama pull llava:7b
+python classify.py --backend ollama --model llava:7b --per-class 20 --upscale 896
+```
+
+### OpenRouter (GPT-4o, Gemini)
+
+Set `OPENROUTER_API_KEY` in `.env`. Requests are limited to providers that do not collect inputs
+(OpenRouter's `data_collection: deny`).
+The request has been tested with a drawn picture on `openai/gpt-4o` and `google/gemini-3.8-flash`.
+
+**Do not send CarDD crops without the PIC Lab's authorisation:** this passes them to third parties, which
+the licence forbids otherwise. The script refuses to run without `--confirm-upload`.
+
+```bash
+python classify.py --backend openrouter --model openai/gpt-4o --per-class 20 --upscale 896 --confirm-upload
+```
+
+### Other Ollama models
+
+| Model | Download |
+|---|---|
+| `qwen3.5:4b` | about 3.5 GB |
+| `gemma4:e4b-it-qat` | about 6 GB |
+| `qwen3.5:9b` | about 6.6 GB |
+| `gemma4:12b-it-qat` | about 7.5 GB |
+
+On an 8 GB card the larger ones may not fit; check `ollama ps`.
 
 ## Score
 
@@ -80,13 +153,14 @@ confusion matrix and the always-guess-the-majority baseline.
 Choose models and prompts on `val`. Keep `test` for the final comparison. `--per-class` gives a balanced
 sample, so its scores are not comparable with full-split scores.
 
-## Approaches to compare
+## Plan
 
-1. Vision-language model, zero-shot (`classify.py`)
-2. Pretrained CNN or ViT, fine-tuned
-3. SigLIP, zero-shot and linear probe
-4. Vision-language model with a QLoRA fine-tune (Unsloth, in Docker, on the GPU machine)
-5. Later: find and classify on whole photos (detection or segmentation)
+1. Zero-shot Gemma 4 E2B on the GPU server: done, above.
+2. Confusion matrices for other models on the same 120 crops. On the server: LLaVA, CLIP, BLIP and
+   Florence-2. In the cloud: GPT-4o and Gemini, once the PIC Lab has authorised the upload.
+3. Fine-tune Gemma 4 E2B with Unsloth (LoRA) on the GPU server and compare on the same crops.
+4. Later: a fine-tuned CNN or ViT, SigLIP zero-shot and linear probe, and finding and classifying damage
+   on whole photos (detection or segmentation).
 
 ## About the data
 

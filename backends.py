@@ -1,7 +1,6 @@
 """Ask a vision model about one image: JPEG bytes and a prompt in, text out.
 
-  ollama      Ollama's /api/chat (the docker-compose service, or any Ollama server)
-  dmr         Docker Model Runner, OpenAI-compatible; uses the GPU on Apple Silicon
+  ollama      Ollama's /api/chat (this machine, or another through OLLAMA_URL)
   openrouter  OpenRouter, OpenAI-compatible; uploads the image to a third party
 """
 import base64
@@ -11,7 +10,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-BACKENDS = ["ollama", "dmr", "openrouter"]
+BACKENDS = ["ollama", "openrouter"]
 
 
 def load_env(path=".env"):
@@ -46,18 +45,16 @@ def build_request(backend, model, prompt, image_bytes):
             "model": model, "stream": False, "think": False, "options": {"temperature": 0},
             "messages": [{"role": "user", "content": prompt, "images": [image]}]}
     body = {
-        "model": model, "temperature": 0, "max_tokens": 1024,
+        "model": model, "temperature": 0, "max_tokens": 4096,  # room for models that reason first
+        # image before text: Gemma does worse the other way round
         "messages": [{"role": "user", "content": [
-            {"type": "text", "text": prompt},
-            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image}"}}]}]}
-    if backend == "dmr":
-        base = os.environ.get("MODEL_RUNNER_URL", "http://localhost:12434/engines/v1")
-        body["chat_template_kwargs"] = {"enable_thinking": False}
-        return base + "/chat/completions", {}, body
+            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{image}"}},
+            {"type": "text", "text": prompt}]}]}
     if backend == "openrouter":
         key = os.environ.get("OPENROUTER_API_KEY")
         if not key:
             raise RuntimeError("OPENROUTER_API_KEY is not set (put it in .env)")
+        body["provider"] = {"data_collection": "deny"}  # only providers that do not keep or train on inputs
         return "https://openrouter.ai/api/v1/chat/completions", {"Authorization": f"Bearer {key}"}, body
     raise ValueError(f"unknown backend {backend!r}; choose from {BACKENDS}")
 

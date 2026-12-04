@@ -71,13 +71,31 @@ def report(records):
     return "\n".join(lines)
 
 
+def comparison(results):
+    """One line per prediction file; results is {name: records}."""
+    width = max(len(name) for name in results)
+    lines = [f"{'file':{width}s} {'crops':>5s} {'accuracy':>8s} {'macro F1':>8s} {'unreadable':>10s} {'median s':>8s}"]
+    for name, records in sorted(results.items(), key=lambda item: -macro_f1(item[1])):
+        seconds = sorted(r.get("seconds", 0) for r in records)
+        lines.append(f"{name:{width}s} {len(records):5d} {accuracy(records):8.3f} {macro_f1(records):8.3f} "
+                     f"{sum(r['pred'] == 'invalid' for r in records):10d} {seconds[len(seconds) // 2]:8.2f}")
+    if len({frozenset(r.get("file") for r in records) for records in results.values()}) > 1:
+        lines.append("WARNING: these files do not cover the same crops, so the rows are not comparable.")
+    return "\n".join(lines)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("files", nargs="+", help="prediction files written by classify.py")
     args = parser.parse_args()
+    results = {}
     for path in args.files:
         records = [json.loads(line) for line in Path(path).read_text().splitlines()]
         print(f"\n=== {path}\n{report(records) if records else 'no predictions'}")
+        if records:
+            results[Path(path).stem] = records
+    if len(results) > 1:
+        print(f"\n=== side by side\n{comparison(results)}")
 
 
 if __name__ == "__main__":

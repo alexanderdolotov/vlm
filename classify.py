@@ -5,21 +5,28 @@ Use the val split while changing prompts and models; keep test for the final com
 """
 import argparse
 import csv
+import io
 import json
 import random
 import re
 import time
 from pathlib import Path
 
+from PIL import Image
+
 import backends
 from prepare_crops import LABELS, SPLITS
 
-PROMPT = (
+_QUESTION = (
     "This is a close-up of one damaged area on a car. Which type of damage is it?\n"
     f"Choose exactly one of: {', '.join(LABELS)}.\n"
-    "If several are present, prefer crack over dent, and dent over scratch.\n"
-    'Reply with JSON only: {"label": "<one of the types>"}'
 )
+_FORMAT = 'Reply with JSON only: {"label": "<one of the types>"}'
+PROMPTS = {
+    "plain": _QUESTION + _FORMAT,
+    # adds the annotators' rule for mixed damage
+    "priority": _QUESTION + "If several are present, prefer crack over dent, and dent over scratch.\n" + _FORMAT,
+}
 
 
 def parse_label(text):
@@ -37,6 +44,22 @@ def parse_label(text):
     return found[0] if len(found) == 1 else "invalid"
 
 
+def image_bytes(path, long_side=0):
+    """The crop as JPEG bytes, first enlarged so its longer side is at least `long_side`.
+
+    Some engines spend image tokens in proportion to pixel size and barely see a small crop.
+    """
+    data = Path(path).read_bytes()
+    with Image.open(io.BytesIO(data)) as image:
+        scale = long_side / max(image.size)
+        if scale <= 1:
+            return data
+        buffer = io.BytesIO()
+        size = (round(image.width * scale), round(image.height * scale))
+        image.resize(size, Image.LANCZOS).save(buffer, "JPEG", quality=95)
+    return buffer.getvalue()
+
+
 def sample(rows, split, per_class=None, limit=None, seed=0):
     """Rows of one split in a fixed random order, optionally capped per class and overall."""
     chosen = [r for r in rows if r["split"] == split]
@@ -52,16 +75,54 @@ def sample(rows, split, per_class=None, limit=None, seed=0):
     return chosen[:limit] if limit else chosen
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--backend", choices=backends.BACKENDS, default="ollama")
-    parser.add_argument("--model", required=True)
+def add_sample_args(parser):
+    """The options that choose which crops to run, shared so that models can be compared."""
     parser.add_argument("--split", choices=SPLITS, default="val")
     parser.add_argument("--per-class", type=int, help="at most this many crops of each type")
     parser.add_argument("--limit", type=int, help="at most this many crops in total")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--crops-dir", default="data/crops")
     parser.add_argument("--out", help="predictions file (default: named after backend, model and split)")
+
+
+def load_rows(args):
+    with open(Path(args.crops_dir) / "manifest.csv", newline="") as f:
+        return sample(list(csv.DictReader(f)), args.split, args.per_class, args.limit, args.seed)
+
+
+def slugify(name):
+    return re.sub(r"[^A-Za-z0-9.-]+", "-", name)
+
+
+def run(rows, out, predict):
+    """Append a JSON line for every row not already in `out`; predict(row) -> (label, raw reply)."""
+    out = Path(out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    done = {json.loads(line)["file"] for line in out.read_text().splitlines()} if out.exists() else set()
+    todo = [r for r in rows if r["file"] not in done]
+    print(f"{len(rows)} crops, {len(rows) - len(todo)} already done -> {out}", flush=True)
+
+    with open(out, "a") as f:
+        for number, row in enumerate(todo, 1):
+            start = time.time()
+            pred, reply = predict(row)
+            record = {
+                "file": row["file"], "image_id": row["image_id"], "label": row["label"],
+                "pred": pred, "reply": reply, "seconds": round(time.time() - start, 2)}
+            f.write(json.dumps(record) + "\n")
+            f.flush()
+            if number % 10 == 0 or number == len(todo):
+                print(f"  {number}/{len(todo)} ({record['seconds']}s for the last one)", flush=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--backend", choices=backends.BACKENDS, default="ollama")
+    parser.add_argument("--model", required=True)
+    add_sample_args(parser)
+    parser.add_argument("--prompt", choices=PROMPTS, default="plain")
+    parser.add_argument("--upscale", type=int, default=0, metavar="PIXELS",
+                        help="enlarge smaller crops until their longer side has this many pixels")
     parser.add_argument("--confirm-upload", action="store_true",
                         help="required for openrouter: you have checked the dataset licence allows the upload")
     args = parser.parse_args()
@@ -69,29 +130,15 @@ def main():
         parser.error("openrouter sends CarDD images to a third party; check the licence, then add --confirm-upload")
 
     backends.load_env()
-    crops = Path(args.crops_dir)
-    with open(crops / "manifest.csv", newline="") as f:
-        rows = sample(list(csv.DictReader(f)), args.split, args.per_class, args.limit, args.seed)
+    suffix = f"__up{args.upscale}" if args.upscale else ""
+    out = args.out or f"outputs/{args.backend}__{slugify(args.model)}__{args.split}__{args.prompt}{suffix}.jsonl"
 
-    slug = re.sub(r"[^A-Za-z0-9.-]+", "-", args.model)
-    out = Path(args.out or f"outputs/{args.backend}__{slug}__{args.split}.jsonl")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    done = {json.loads(line)["file"] for line in out.read_text().splitlines()} if out.exists() else set()
-    todo = [r for r in rows if r["file"] not in done]
-    print(f"{len(rows)} crops, {len(rows) - len(todo)} already done -> {out}")
+    def predict(row):
+        image = image_bytes(Path(args.crops_dir) / row["file"], args.upscale)
+        reply = backends.ask(args.backend, args.model, PROMPTS[args.prompt], image)
+        return parse_label(reply), reply
 
-    with open(out, "a") as f:
-        for number, row in enumerate(todo, 1):
-            start = time.time()
-            reply = backends.ask(args.backend, args.model, PROMPT, (crops / row["file"]).read_bytes())
-            record = {
-                "file": row["file"], "image_id": row["image_id"], "label": row["label"],
-                "pred": parse_label(reply), "reply": reply, "seconds": round(time.time() - start, 2)}
-            f.write(json.dumps(record) + "\n")
-            f.flush()
-            if number % 10 == 0 or number == len(todo):
-                print(f"  {number}/{len(todo)} ({record['seconds']}s for the last one)")
-
+    run(load_rows(args), out, predict)
 
 if __name__ == "__main__":
     main()

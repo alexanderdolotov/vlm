@@ -1,4 +1,4 @@
-from score import accuracy, bootstrap_interval, macro_f1, per_class, report
+from score import accuracy, bootstrap_interval, comparison, macro_f1, per_class, report
 
 
 def records(pairs):
@@ -26,3 +26,11 @@ def test_interval_contains_a_perfect_score():
 
 def test_report_mentions_the_baseline():
     assert "always answering 'dent'" in report(MIXED)
+
+
+def test_comparison_ranks_files_and_flags_different_crops():
+    good = [{"image_id": 1, "file": "a", "label": "dent", "pred": "dent"}]
+    bad = [{"image_id": 1, "file": "a", "label": "dent", "pred": "invalid"}]
+    table = comparison({"bad": bad, "good": good}).splitlines()
+    assert table[1].startswith("good") and table[2].startswith("bad") and len(table) == 3
+    assert "WARNING" in comparison({"good": good, "other": [{**good[0], "file": "b"}]})
