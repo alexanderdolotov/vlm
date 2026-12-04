@@ -175,6 +175,10 @@ anything cut from them. `.gitignore` covers the usual places.
 .venv/bin/python prepare_crops.py     # one crop per annotated damage -> data/crops/
 ```
 
+**Permission requested, not yet granted.** On 3 December 2026 a request was sent to the PIC Lab to use the
+data with third parties: sending validation and test crops to commercial model services, and copying the
+dataset to rented cloud GPU servers. No reply has been recorded here, so neither is authorised.
+
 ## Models
 
 ### Ollama on the GPU server
