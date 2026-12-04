@@ -1,4 +1,4 @@
-from score import accuracy, bootstrap_interval, comparison, macro_f1, markdown, per_class, report
+from score import accuracy, bootstrap_interval, comparison, macro_f1, markdown, median_seconds, per_class, report
 
 
 def records(pairs):
@@ -42,3 +42,8 @@ def test_markdown_has_scores_but_no_per_crop_data():
     assert "| `a` | 1 | 1.000" in text and "Warning" not in text
     assert "val/123.jpg" not in text
     assert "Warning" in markdown({"a": run, "b": [{**run[0], "file": "val/4.jpg"}]})
+
+
+def test_a_time_of_zero_is_shown_as_not_measured():
+    assert median_seconds([{"seconds": 0.0}] * 3) == "-"
+    assert median_seconds([{"seconds": 0.5}] * 3) == "0.50"

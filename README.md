@@ -1,15 +1,100 @@
 # Car damage classification on CarDD
 
-Compare approaches to naming the damage in a close-up of a car: **dent, scratch, crack, glass shatter,
-lamp broken, tire flat**. The data is [CarDD](https://cardd-ustc.github.io/), with its published train,
-validation and test splits.
+**Core conclusion: a small local model, trained to specialize, can perform very well for certain use
+cases, even compared with large general-purpose LLMs.**
 
-**Status:** seven models have been compared zero-shot on a sample of validation crops (below). The
-fine-tune has not started.
+The use case here is naming the damage in a close-up of a car: **dent, scratch, crack, glass shatter,
+lamp broken, tire flat** ([CarDD](https://cardd-ustc.github.io/) data, with its published train,
+validation and test splits). On the same 120 validation crops:
+
+| Model | Trained on CarDD | Runs | Accuracy |
+|---|---|---|---:|
+| Gemma 4 E2B, fine-tuned | yes | locally, on a MacBook Pro | **0.975** |
+| Gemini 3.8 Flash | no | in the cloud | 0.917 |
+| CLIP with a small classifier | yes | locally, on an 8 GB GPU | 0.883 |
+| GPT-4o | no | in the cloud | 0.842 |
+| Gemma 4 E2B, before training | no | locally, on a MacBook Pro | 0.642 |
+
+- **Specializing made the difference.** About an hour of training on 2,694 labelled crops took the same
+  small model from 0.642 to 0.975.
+- **It came out ahead of both large models:** of GPT-4o by 0.133 (95% interval +0.067 to +0.205), and of
+  Gemini by 0.058 (+0.008 to +0.111).
+- **Even very light training was competitive:** the CLIP classifier cannot be told apart from Gemini or
+  GPT-4o on these crops.
+- **The images need not leave your own hardware,** which matters when they are private or licensed.
+
+**How far to take it.** This is one narrow task with labelled examples to learn from, not a claim that
+the small model is better in general; the large models had no training examples. The 120 crops also
+flatter the fine-tuned model: averaged equally over the six types, it gets 0.934 on all 1,744
+validation crops, not 0.975. The large models were run on the 120 only, so the margin over Gemini in
+particular is uncertain. The test split has not been used.
 
 ## Results
 
-Zero-shot, 3 December 2026. All seven models saw the same 120 validation crops: 20 of each type, from
+### Models trained on CarDD
+
+3 December 2026. Two ways of learning from the training split:
+
+- **Gemma 4 E2B, fine-tuned:** one epoch of LoRA training with Unsloth on 2,694 crops (up to 500 of each
+  type), on a Mac (M5 Pro, 24 GB).
+- **CLIP linear probe:** a small classifier on frozen CLIP features, on the server (RTX 5060 Ti), trained
+  once on the same 2,694 crops and once on all 6,211.
+
+**All 1,744 validation crops** (810 photos); always answering "scratch" would get 0.417:
+
+| Model | Training crops | Accuracy (95% interval) | Macro F1 (95% interval) |
+|---|---:|---|---|
+| Gemma 4 E2B, fine-tuned | 2,694 | **0.896** (0.883 to 0.911) | **0.929** (0.918 to 0.940) |
+| CLIP linear probe | 2,694 | 0.833 (0.814 to 0.851) | 0.879 (0.864 to 0.892) |
+
+**The 120 crops the zero-shot models saw:**
+
+| Model | Training crops | Accuracy (95% interval) | Macro F1 (95% interval) |
+|---|---:|---|---|
+| Gemma 4 E2B, fine-tuned | 2,694 | **0.975** (0.949 to 1.000) | **0.975** (0.945 to 1.000) |
+| Gemini 3.8 Flash, the best zero-shot model | none | 0.917 (0.863 to 0.960) | 0.915 (0.861 to 0.960) |
+| CLIP linear probe | 2,694 | 0.883 (0.817 to 0.935) | 0.885 (0.821 to 0.936) |
+| CLIP linear probe | 6,211 | 0.875 (0.808 to 0.932) | 0.877 (0.818 to 0.928) |
+| Gemma 4 E2B on the Mac, before training | none | 0.642 (0.556 to 0.726) | 0.640 (0.551 to 0.719) |
+
+F1 by type on all 1,744:
+
+| Type | Gemma, fine-tuned | CLIP probe | Crops |
+|---|---:|---:|---:|
+| dent | **0.856** | 0.778 | 501 |
+| scratch | **0.888** | 0.823 | 728 |
+| crack | **0.877** | 0.793 | 177 |
+| glass shatter | **0.993** | 0.989 | 135 |
+| lamp broken | **0.968** | 0.925 | 141 |
+| tire flat | **0.992** | 0.968 | 62 |
+
+What the numbers say (differences in accuracy, crop by crop):
+
+- **Fine-tuned Gemma beats the CLIP probe** by 0.063 on the full split (+0.044 to +0.082), and by 0.092 on
+  the 120 (+0.033 to +0.154).
+- **Training added a lot to both:** 0.33 to Gemma (+0.24 to +0.42), 0.12 to CLIP (+0.03 to +0.20).
+- **More data did not help the CLIP probe:** 6,211 crops against 2,694 is -0.008 (-0.05 to +0.03).
+- **The CLIP probe and Gemini cannot be told apart** on the 120 (-0.033, -0.085 to +0.017).
+- **Dent against scratch is most of what is left:** 127 of Gemma's 181 mistakes on the full split, and 184
+  of the CLIP probe's 291.
+- **Fine-tuned Gemma's lead over Gemini is weaker than it looks.** On the 120 crops it is 0.058 (+0.008 to +0.111), but:
+  - Gemma learned from 2,694 labelled CarDD crops and Gemini saw none, so this compares a trained model
+    with an untrained one, not the two models as such.
+  - The 120 crops flatter the fine-tuned model. A balanced sample measures recall averaged equally over
+    the types, which is 0.934 on the full split, not 0.975. They did not flatter the CLIP probe (0.883 on
+    the 120, 0.899 on the full split), and Gemini was run on the 120 only.
+- **Copied photos do not explain the score.** A thumbnail comparison found a near-copy in the training
+  split for 2 of the 810 validation photos, none among those behind the 120 crops. Leaving the 2 out does
+  not change Gemma's full-split scores. The same car photographed from another angle would not be caught.
+
+Limits: one training run of each, with one seed; nothing says how they do on photos from outside CarDD.
+No training setting was tuned against these scores (the probe's regularisation is chosen inside the
+training split). The untrained Mac model is compressed differently
+from the server's `gemma4:e2b-it-qat` (0.667 below), so the two are not the same baseline.
+
+### Zero-shot
+
+3 December 2026. All seven models saw the same 120 validation crops: 20 of each type, from
 117 photos. Five ran on an **NVIDIA RTX 5060 Ti (8 GB)**. GPT-4o and Gemini ran in the cloud through
 OpenRouter, called from the same server.
 
@@ -69,7 +154,8 @@ Read them with these limits:
 
 ## Setup
 
-Code is written and tested on a Mac; models run on a Linux server with the GPU. On either:
+Code is written and tested on a Mac. The zero-shot models run on a Linux server with the GPU; the Gemma
+fine-tune runs on the Mac. On either:
 
 ```bash
 python3 -m venv .venv
@@ -97,7 +183,7 @@ Ollama is installed directly on the server (Gemma 4 needs version 0.30.5 or newe
 Mac:
 
 ```bash
-scp -r .gitignore .env.example README.md requirements.txt requirements-gpu.txt pytest.ini backends.py classify.py classify_hf.py prepare_crops.py score.py tests <user>@<server>:/data/vlm/
+scp -r .gitignore .env.example README.md requirements.txt requirements-gpu.txt pytest.ini backends.py classify.py classify_hf.py clip_probe.py finetune_gemma.py finetune_gemma_mlx.py prepare_crops.py score.py thermal_guard.py tests <user>@<server>:/data/vlm/
 ```
 
 Then, on the server:
@@ -173,18 +259,68 @@ done
 
 On an 8 GB card the larger ones may not fit; check `ollama ps`.
 
+### Fine-tuning Gemma on a Mac
+
+Unsloth runs on Apple Silicon through MLX, in its own virtual environment (a Docker container on a Mac
+cannot use the GPU). It needs `data/crops/` on the Mac. Python 3.13 was used.
+
+```bash
+brew install python@3.13 macmon
+/opt/homebrew/bin/python3.13 -m venv .venv-mlx
+.venv-mlx/bin/pip install unsloth pillow
+
+caffeinate -is .venv-mlx/bin/python thermal_guard.py -- .venv-mlx/bin/python finetune_gemma_mlx.py train
+
+predict() { .venv-mlx/bin/python finetune_gemma_mlx.py predict "$@"; }
+adapter=outputs/gemma4-e2b-mlx-lora
+predict --per-class 20                         # before training
+predict --adapter $adapter --per-class 20      # fine-tuned, the 120 comparison crops
+predict --adapter $adapter --out outputs/full-val__gemma4-e2b-mlx-lora.jsonl    # all of val
+```
+
+- **Model:** `unsloth/gemma-4-E2B-it-UD-MLX-4bit` (4-bit), downloaded into `.hf-cache/` on first use,
+  about 4.6 GB.
+- **Training:** LoRA of rank 16 on the attention and MLP layers of the image and language parts (30.7
+  million trainable parameters), 1 epoch, 674 steps of 4 crops, learning rate 1e-4 with cosine decay.
+- **Versions:** unsloth 2026.12.1, mlx 0.32.5, mlx-vlm 0.8.1, transformers 5.17.0, trl 1.15.0.
+- **Cost on the M5 Pro:** about 62 minutes of training, 6.5 GB of MLX memory at peak, and about 16 GB of
+  swap with other applications open.
+- **Heat:** the GPU peaked at 93 °C and macOS stayed "nominal". `thermal_guard.py` logs temperatures to
+  `outputs/thermal.csv` and pauses the run at "critical" or 105 °C; it never had to. Training also rests
+  after each epoch until the Mac is down to 65 °C (at least 2 minutes, at most 10).
+- **Keep the Mac plugged in, open and awake.** A run stops while it sleeps.
+- **Checkpoints** are written every 100 steps, keeping the last two. `predict --adapter` can load one;
+  the script does not resume training from them.
+
+The adapter is trained on CarDD, so it stays in `outputs/` and is not committed. `finetune_gemma.py` is a
+version for NVIDIA cards that has not been run on the server and has a known bug in loading the model.
+
+### CLIP linear probe
+
+A small classifier (logistic regression) on frozen CLIP image features, as a much cheaper rival that
+learns from the same crops. Its regularisation strength is chosen by cross-validation within the training
+split. On the server:
+
+```bash
+python clip_probe.py --per-class 20                       # same training crops as Gemma, 120 crops
+python clip_probe.py --per-class 20 --train-per-class 0   # all 6,211 training crops, 120 crops
+python clip_probe.py --out outputs/full-val__clip-linear-probe.jsonl      # all of val
+```
+
 ## Score
 
 To keep track of the comparison, gather the predictions on the Mac, where `outputs/` is git-ignored, and
 write the scores to `RESULTS.md`:
 
 ```bash
-scp '<user>@<server>:/data/vlm/outputs/o*__val__plain__up896.jsonl' '<user>@<server>:/data/vlm/outputs/hf__*__val.jsonl' outputs/
+scp '<user>@<server>:/data/vlm/outputs/o*__val__plain__up896.jsonl' '<user>@<server>:/data/vlm/outputs/hf__*__val.jsonl' '<user>@<server>:/data/vlm/outputs/full-val__*.jsonl' outputs/
 .venv/bin/python score.py outputs/o*__val__plain__up896.jsonl outputs/hf__*__val.jsonl --save RESULTS.md
 ```
 
-The first pattern matches the Ollama and OpenRouter runs with the default prompt. `RESULTS.md` holds
-scores only, so it can be committed.
+The first pattern matches the Ollama and OpenRouter runs with the default prompt, and the second also
+takes in the Mac runs and the CLIP probe on the 120 crops. `RESULTS.md` holds scores only, so it can be
+committed. Full-split runs are scored on their own:
+`.venv/bin/python score.py outputs/full-val__*.jsonl`.
 
 Reports accuracy and macro F1 with 95% intervals (resampling whole photos), per-class results, a
 confusion matrix and the always-guess-the-majority baseline.
@@ -195,10 +331,11 @@ sample, so its scores are not comparable with full-split scores.
 ## Plan
 
 1. Zero-shot comparison of seven models: done, above.
-2. Fine-tune Gemma 4 E2B with Unsloth (LoRA) on the GPU server and compare on the same crops. It starts
-   at 0.667 accuracy; the best local score is 0.767 (CLIP, BLIP) and the best overall 0.917 (Gemini).
-3. Later: a fine-tuned CNN or ViT, SigLIP zero-shot and linear probe, and finding and classifying damage
-   on whole photos (detection or segmentation).
+2. Fine-tune Gemma 4 E2B with Unsloth (LoRA): done on the Mac, above.
+3. CLIP linear probe, as a cheaper rival: done, above.
+4. Next: choose the models to keep and score them once on the test split.
+5. Later: a fine-tuned CNN or ViT, SigLIP, and finding and classifying damage on whole photos (detection
+   or segmentation).
 
 ## About the data
 

@@ -75,14 +75,20 @@ def same_crops(results):
     return len({frozenset(r.get("file") for r in records) for records in results.values()}) == 1
 
 
+def median_seconds(records):
+    """The median time per crop, or "-" where it was not measured (predictions made in one batch)."""
+    seconds = sorted(r.get("seconds", 0) for r in records)
+    median = seconds[len(seconds) // 2]
+    return f"{median:.2f}" if median else "-"
+
+
 def comparison(results):
     """One line per prediction file; results is {name: records}."""
     width = max(len(name) for name in results)
     lines = [f"{'file':{width}s} {'crops':>5s} {'accuracy':>8s} {'macro F1':>8s} {'unreadable':>10s} {'median s':>8s}"]
     for name, records in sorted(results.items(), key=lambda item: -macro_f1(item[1])):
-        seconds = sorted(r.get("seconds", 0) for r in records)
         lines.append(f"{name:{width}s} {len(records):5d} {accuracy(records):8.3f} {macro_f1(records):8.3f} "
-                     f"{sum(r['pred'] == 'invalid' for r in records):10d} {seconds[len(seconds) // 2]:8.2f}")
+                     f"{sum(r['pred'] == 'invalid' for r in records):10d} {median_seconds(records):>8s}")
     if not same_crops(results):
         lines.append("WARNING: these files do not cover the same crops, so the rows are not comparable.")
     return "\n".join(lines)
@@ -104,9 +110,8 @@ def markdown(results):
         lines += ["**Warning: these runs do not cover the same crops, so the rows are not comparable.**", ""]
     rows = []
     for name, records in ranked:
-        seconds = sorted(r.get("seconds", 0) for r in records)
         rows.append([f"`{name}`", len(records), with_interval(records, accuracy), with_interval(records, macro_f1),
-                     sum(r["pred"] == "invalid" for r in records), f"{seconds[len(seconds) // 2]:.2f}"])
+                     sum(r["pred"] == "invalid" for r in records), median_seconds(records)])
     lines += table(["Run", "Crops", "Accuracy", "Macro F1", "Unreadable", "Median s"], rows)
     lines += ["", "## F1 by type", ""]
     lines += table(["Run", *LABELS], [
